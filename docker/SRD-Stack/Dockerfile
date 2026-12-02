@@ -12,7 +12,7 @@ ARG UBUNTU_GID=1000670000
 # ---------------------------------------------------------------------------
 # 1. base — Ubuntu + Python + Jupyter Lab + SSH
 # ---------------------------------------------------------------------------
-FROM ubuntu:24.04 AS base
+FROM ubuntu:26.04 AS base
 ARG UBUNTU_UID=1000620000
 
 ENV DEBIAN_FRONTEND=noninteractive \
@@ -159,14 +159,16 @@ RUN chmod 777 /etc/Slicer.desktop && chmod a+x /etc/Slicer.desktop && \
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends libatomic1 && \
-    apt-get clean && apt-get -y autoremove && rm -rf /var/lib/apt/lists/* && \
-    wget https://www.mathworks.com/mpm/glnxa64/mpm -O /etc/mpm && chmod +x /etc/mpm
+    apt-get clean && apt-get -y autoremove && rm -rf /var/lib/apt/lists/*
 
-ENV MATLAB_RELEASE=R2025b
-RUN mkdir /opt/matlab && \
-    chmod -R 777 /opt/matlab && \
-    /etc/mpm install --release ${MATLAB_RELEASE} --products MATLAB --destination=/opt/matlab && \
-    ln -s /opt/matlab/bin/matlab /usr/bin/matlab
+# mpm is only needed at install time: download, use and delete it in one layer
+#ENV MATLAB_RELEASE=R2026b
+#RUN wget https://www.mathworks.com/mpm/glnxa64/mpm -O /tmp/mpm && chmod +x /tmp/mpm && \
+#    mkdir /opt/matlab && \
+#    chmod -R 777 /opt/matlab && \
+#    /tmp/mpm install --release ${MATLAB_RELEASE} --products MATLAB --destination=/opt/matlab && \
+#    rm -f /tmp/mpm && \
+#    ln -s /opt/matlab/bin/matlab /usr/bin/matlab
 
 RUN apt update && apt install xvfb -y && \
     pip install jupyter-matlab-proxy --break-system-packages
@@ -367,10 +369,11 @@ RUN chmod 0755 /usr/bin/fix-permissions /usr/bin/docker-entrypoint-openshift.sh 
  && find /usr/sbin /usr/bin -perm -4000 -type f -exec chmod a-s {} + 2>/dev/null || true
 
 
-RUN wget https://releases.hashicorp.com/vault/2.2.0/vault_2.2.0_linux_amd64.zip -O /etc/vault_2.2.0_linux_amd64.zip
-RUN unzip /etc/vault_2.2.0_linux_amd64.zip -d /etc/vault
-RUN chmod 777 /etc/vault/vault
-RUN mv /etc/vault/vault /usr/local/bin/vault && chmod +x /usr/local/bin/vault
+ARG VAULT_VERSION=2.2.2
+RUN wget -q https://releases.hashicorp.com/vault/${VAULT_VERSION}/vault_${VAULT_VERSION}_linux_amd64.zip -O /tmp/vault.zip && \
+    unzip /tmp/vault.zip vault -d /usr/local/bin && \
+    chmod 755 /usr/local/bin/vault && \
+    rm /tmp/vault.zip
 
 WORKDIR /home/ubuntu
 EXPOSE 8888 2022
