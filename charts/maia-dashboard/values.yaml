@@ -128,6 +128,12 @@ dockerRegistryServer: https://registry.maia.com
 
 mongodb:
   enabled: false
+  # MongoDB 5.0 is end-of-life (Oct 2024). An existing 5.0 data directory cannot be
+  # opened by 8.0 directly: dump/restore into a new volume (see existingClaim), or step
+  # through 6.0 and 7.0 with setFeatureCompatibilityVersion.
+  image: mongo:8.0
+  # Use an existing PVC instead of creating <fullname>-mongodb-pvc
+  existingClaim: ""
 
 additionalVolumes: []
 additionalVolumeMounts: []
