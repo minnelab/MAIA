@@ -4,6 +4,9 @@ kind: Deployment
 metadata:
   name: {{ include "maia-dashboard.fullname" . }}-mongodb
 spec:
+  # ReadWriteOnce volume: never run two MongoDB pods on the same data
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: {{ include "maia-dashboard.fullname" . }}-mongodb
@@ -15,10 +18,10 @@ spec:
       volumes:
       - name: mongo-data
         persistentVolumeClaim:
-          claimName: {{ include "maia-dashboard.fullname" . }}-mongodb-pvc
+          claimName: {{ .Values.mongodb.existingClaim | default (printf "%s-mongodb-pvc" (include "maia-dashboard.fullname" .)) }}
       containers:
       - name: mongodb
-        image: mongo:5.0
+        image: {{ .Values.mongodb.image | default "mongo:8.0" }}
         volumeMounts:
         - mountPath: "/data/db"
           name: mongo-data
@@ -32,6 +35,8 @@ spec:
         livenessProbe:
             tcpSocket:
               port: 27017
+            # first start initialises the data directory and root user
+            initialDelaySeconds: 30
         env:
           - name: "MONGO_INITDB_ROOT_USERNAME"
             valueFrom:
@@ -68,6 +73,7 @@ metadata:
 type: Opaque
 data:
   DB_PASSWORD: {{ .Values.mongodb.password | b64enc }}
+{{- if not .Values.mongodb.existingClaim }}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -80,6 +86,7 @@ spec:
   resources:
     requests:
       storage: 10Gi
+{{- end }}
 ---
 apiVersion: v1
 kind: Service
